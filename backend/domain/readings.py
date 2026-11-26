@@ -27,3 +27,33 @@ def maximum_id(conn, room, revision):
     return conn.execute(
         "SELECT max(id) AS latest FROM loop_readings WHERE room_code=%s AND revision=%s", (room, revision)
     ).fetchone()["latest"]
+
+
+def latest_reading_id(conn, room, revision, *, kind=None, zone=None):
+    """Return the newest reading cursor, optionally filtered by kind/zone.
+
+    Identity order is the insertion order used by all currency checks.  Spot
+    currency is zone-scoped; reference-sweep currency intentionally has no
+    zone filter.
+    """
+    clauses = ["room_code=%s", "revision=%s"]
+    params = [room, revision]
+    if kind is not None:
+        clauses.append("kind=%s")
+        params.append(kind)
+    if zone is not None:
+        clauses.append("zone=%s")
+        params.append(zone)
+    result = conn.execute(
+        f"SELECT max(id) AS latest FROM loop_readings WHERE {' AND '.join(clauses)}",
+        params,
+    ).fetchone()
+    return result["latest"]
+
+
+def latest_spot_id(conn, room, revision, zone):
+    return latest_reading_id(conn, room, revision, kind="spot", zone=zone)
+
+
+def latest_reference_id(conn, room, revision):
+    return latest_reading_id(conn, room, revision, kind="reference")

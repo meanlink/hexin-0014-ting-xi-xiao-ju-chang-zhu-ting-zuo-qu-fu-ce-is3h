@@ -24,6 +24,18 @@ docker compose exec backend python -m scripts.seed_demo
 
 先在 `POST /auth/login` 带用户名和密码取得 bearer token。用种子房间 `willow` 读取 `GET /auditoriums/willow`，在 `POST /auditoriums/willow/profiles` 提交 `{"revision":1}`。等 `GET /jobs/{id}` 完成，确认 `front` 可以分配而 `wing` 需要复测。管理员签发通过区，值班人员调用 `GET /auditoriums/willow/releases/{id}/allocation` 领取名单。后台结果、拒绝原因和签发历史均保留。
 
+## 区粒度停用与恢复
+
+新补测入账后，清单不再整单失效：
+
+- `kind=spot` 的新实测只停用该 `zone`；其他区仍可通过 `GET /auditoriums/{room}/releases/{id}/allocation` 领取。
+- `kind=reference` 的新扫频会停用该版本清单上的全部区。
+- 布置改版后旧单不能恢复或分配，必须重新签发。
+- 审核员可调用 `POST /auditoriums/{room}/releases/{id}/zones/{zone}/restore`，请求体带最新且该区合格的 `profile_id`；也可用 `POST /auditoriums/{room}/releases/{id}/restore` 并在 body 中给 `zone`。
+- 恢复校验画像捕获的参考扫频游标和该区实测 ID 都等于当前最新值；旧画像返回 `409`。
+- 恢复支持 `Idempotency-Key` 请求头、body 中的 `idempotency_key` 或 `PUT .../receipts/{key}`。重试返回同一回执，不重复登记。
+- `seat_releases` 的原始 `profile_id` 与 `zones` JSON 不改写；每次恢复追加到 `release_zone_restorations`，原签发依据随原单保留。
+
 ## 算法和目录
 
 `backend/domain` 包含布置、读数、频段画像和签发模块。`backend/migrations` 用 PostgreSQL 验证外键、版次和测量范围。`backend/core` 提供 FastAPI 认证、角色依赖、请求审计和数据库任务队列，`gateway` 提供 Nginx 代理。

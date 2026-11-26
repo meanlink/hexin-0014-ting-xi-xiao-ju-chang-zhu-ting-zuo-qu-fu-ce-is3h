@@ -15,7 +15,11 @@ def grade(spot, coordinates, residual, threshold):
     return {
         "zone": spot["zone"],
         "reading_id": spot["id"],
+        "spot_reading_id": spot["id"],
+        "spot_id": spot["id"],
+        "measured_reading_id": spot["id"],
         "disposition": "retest" if review else "assignable",
+        "assignable": not review,
         "components": [round(float(value), 4) for value in coordinates],
         "reconstruction_error": round(float(residual), 4),
         "reasons": review,

@@ -9,6 +9,17 @@ def install(conn, room, expected_revision, note):
     revision = current + 1
     conn.execute("INSERT INTO layouts VALUES (%s,%s,%s)", (room, revision, note))
     conn.execute("UPDATE auditoriums SET active_revision=%s WHERE code=%s", (revision, room))
+    # The old signed list remains archived, but every zone on every prior
+    # release is stopped because furniture/layout evidence no longer applies.
+    conn.execute(
+        """UPDATE seat_releases AS r
+           SET disabled_zones = (
+               SELECT COALESCE(jsonb_agg(zone_entry ->> 'zone'), '[]'::jsonb)
+               FROM jsonb_array_elements(r.zones) AS zone_entry
+           )
+           WHERE r.room_code=%s AND r.revision=%s""",
+        (room, current),
+    )
     return {"room_code": room, "revision": revision, "furniture_note": note}
 
 
